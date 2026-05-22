@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jeopardy — Setup</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #0a0f6e;
+    --gold: #f5c518;
+    --gold2: #e8a800;
+    --white: #f0eeea;
+    --dark: #06092a;
+    --mid: #131966;
+    --accent: #00d4ff;
+    --red: #e63946;
+    --green: #2dc653;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--dark);
+    color: var(--white);
+    font-family: 'Barlow', sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, var(--blue) 0%, var(--mid) 100%);
+    border-bottom: 4px solid var(--gold);
+    padding: 24px 40px;
+    display: flex; align-items: center; gap: 20px;
+  }
+  header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3rem;
+    color: var(--gold);
+    letter-spacing: 4px;
+    text-shadow: 0 0 30px rgba(245,197,24,0.4);
+  }
+  header .sub { font-family: 'Barlow Condensed', sans-serif; font-size: 1.1rem; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
+  .container { max-width: 960px; margin: 0 auto; padding: 40px 24px; }
+  .section {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 24px;
+  }
+  .section h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem;
+    color: var(--gold);
+    letter-spacing: 2px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid rgba(245,197,24,0.3);
+    padding-bottom: 10px;
+  }
+  label { font-family: 'Barlow Condensed', sans-serif; font-size: 0.9rem; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 6px; }
+  input[type=text], input[type=password] {
+    width: 100%; padding: 12px 16px;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    color: var(--white);
+    font-family: 'Barlow', sans-serif;
+    font-size: 1rem;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+  input:focus { outline: none; border-color: var(--gold); background: rgba(255,255,255,0.1); }
+  .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .cat-grid input { margin-bottom: 0; }
+  .hint { font-size: 0.82rem; color: rgba(255,255,255,0.45); margin-top: -10px; margin-bottom: 16px; font-style: italic; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 28px;
+    border: none; border-radius: 8px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-gold { background: var(--gold); color: var(--dark); }
+  .btn-gold:hover { background: var(--gold2); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(245,197,24,0.35); }
+  .btn-blue { background: var(--blue); color: var(--white); border: 1px solid rgba(255,255,255,0.2); }
+  .btn-blue:hover { background: var(--mid); }
+  .btn-green { background: var(--green); color: #001a0a; }
+  .btn-green:hover { background: #25b048; transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* Question editor table */
+  .editor-tabs { display: flex; gap: 4px; margin-bottom: 0; }
+  .tab-btn {
+    padding: 10px 20px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    color: rgba(255,255,255,0.5);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .tab-btn.active { background: rgba(245,197,24,0.15); color: var(--gold); border-color: rgba(245,197,24,0.4); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .editor-table-wrap {
+    border: 1px solid rgba(245,197,24,0.3);
+    border-radius: 0 8px 8px 8px;
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    background: rgba(245,197,24,0.15);
+    color: var(--gold);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 10px 12px;
+    text-align: left;
+  }
+  td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: middle; }
+  td input {
+    width: 100%; padding: 7px 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid transparent;
+    border-radius: 5px;
+    color: var(--white);
+    font-size: 0.88rem;
+    margin-bottom: 0;
+  }
+  td input:focus { border-color: var(--accent); background: rgba(0,212,255,0.07); }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .val-badge {
+    display: inline-block;
+    background: rgba(245,197,24,0.2);
+    color: var(--gold);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem;
+    padding: 4px 10px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .dd-badge {
+    display: inline-block; background: var(--red);
+    color: white; font-size: 0.7rem; font-family: 'Bebas Neue', sans-serif;
+    padding: 2px 6px; border-radius: 3px; letter-spacing: 1px; margin-left: 4px;
+  }
+
+  /* Status */
+  .status-bar {
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.25);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-family: 'Barlow Condensed', sans-serif;
+    color: var(--accent);
+    font-size: 0.95rem;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .status-bar.show { display: block; }
+  .status-bar.error { background: rgba(230,57,70,0.1); border-color: rgba(230,57,70,0.3); color: var(--red); }
+
+  /* Final Jeopardy section */
+  .final-row { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 10px; align-items: start; }
+  .final-row label { grid-column: 1 / -1; }
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="sub">Game Engine</div>
+    <h1>Jeopardy! Setup</h1>
+  </div>
+</header>
+<div class="container">
+
+  <!-- API Key -->
+  <div class="section">
+    <h2>Claude API Key</h2>
+    <label>Anthropic API Key (used server-side, not stored)</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
+    <div class="hint">Required for AI question generation. Leave blank to enter questions manually.</div>
+  </div>
+
+  <!-- Subject & Categories -->
+  <div class="section">
+    <h2>Game Theme</h2>
+    <label>Overall Subject / Theme</label>
+    <input type="text" id="subject" placeholder="e.g. 1990s Pop Culture, Science & Nature, Office Party...">
+    <div class="hint">Leave blank for general knowledge.</div>
+    <label>Category Names (optional — leave blank to auto-generate)</label>
+    <div class="cat-grid" id="catGrid">
+      <input type="text" class="cat-input" placeholder="Category 1">
+      <input type="text" class="cat-input" placeholder="Category 2">
+      <input type="text" class="cat-input" placeholder="Category 3">
+      <input type="text" class="cat-input" placeholder="Category 4">
+      <input type="text" class="cat-input" placeholder="Category 5">
+      <input type="text" class="cat-input" placeholder="Category 6">
+    </div>
+    <div class="hint">Six categories per round. Leave blank and AI will create them.</div>
+    <div class="btn-row">
+      <button class="btn btn-gold" id="generateBtn" onclick="generateQuestions()">
+        ✨ Generate with AI
+      </button>
+      <button class="btn btn-blue" id="manualBtn" onclick="buildManualEditor()">
+        ✏️ Enter Manually
+      </button>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar" id="statusBar"></div>
+
+  <!-- Question Editor -->
+  <div id="editorSection" style="display:none">
+    <div class="section">
+      <h2>Edit Questions</h2>
+      <div class="editor-tabs">
+        <button class="tab-btn active" onclick="switchTab('r1')">Round 1 — Jeopardy</button>
+        <button class="tab-btn" onclick="switchTab('r2')">Round 2 — Double Jeopardy</button>
+        <button class="tab-btn" onclick="switchTab('final')">Final Jeopardy</button>
+      </div>
+      <div id="tab-r1" class="tab-content active"></div>
+      <div id="tab-r2" class="tab-content active" style="display:none"></div>
+      <div id="tab-final" class="tab-content active" style="display:none"></div>
+    </div>
+
+    <div class="section">
+      <h2>Launch Game</h2>
+      <p style="margin-bottom:16px; color:rgba(255,255,255,0.6);">Review questions above, then lock and start the game. Players join at <strong id="joinUrl" style="color:var(--accent)"></strong></p>
+      <div class="btn-row">
+        <button class="btn btn-green" onclick="lockAndStart()">🎯 Lock & Start Game</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let gameData = null;
+let ws = null;
+
+function initWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}`);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'HOST_CONNECT' }));
+  };
+}
+
+async function fetchNetworkIP() {
+  try {
+    const r = await fetch('/api/network');
+    const d = await r.json();
+    const ip = d.ips[0] || location.hostname;
+    document.getElementById('joinUrl').textContent = `http://${ip}:${location.port || 3000}/player.html`;
+  } catch {}
+}
+
+function setStatus(msg, isError = false) {
+  const el = document.getElementById('statusBar');
+  el.textContent = msg;
+  el.className = 'status-bar show' + (isError ? ' error' : '');
+}
+
+async function generateQuestions() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { setStatus('Please enter your Claude API key.', true); return; }
+  const subject = document.getElementById('subject').value.trim();
+  const cats = [...document.querySelectorAll('.cat-input')].map(i => i.value.trim()).filter(Boolean);
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Generating...';
+  setStatus('Asking Claude to write your Jeopardy game...');
+  try {
+    const r = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject, categories: cats, apiKey })
+    });
+    const data = await r.json();
+    if (data.error) throw new Error(data.error);
+    gameData = data;
+    setStatus('✅ Questions generated! Review and edit below, then lock and start.');
+    buildEditor(data);
+  } catch (e) {
+    setStatus('Error: ' + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '✨ Generate with AI';
+  }
+}
+
+function buildManualEditor() {
+  const cats = [...document.querySelectorAll('.cat-input')].map(i => i.value.trim());
+  const catNames = cats.filter(Boolean).length === 6 ? cats : Array.from({length:6}, (_,i) => `Category ${i+1}`);
+  const emptyBoard = (mult) => ({
+    categories: catNames,
+    clues: Array.from({length:6}, () => Array.from({length:5}, (_,r) => ({ question:'', answer:'' })))
+  });
+  gameData = {
+    board: emptyBoard(1),
+    doubleBoard: emptyBoard(2),
+    finalCategory: '',
+    finalQuestion: { question: '', answer: '' }
+  };
+  setStatus('Manual editor ready. Fill in your questions below.');
+  buildEditor(gameData);
+}
+
+function buildEditor(data) {
+  buildRoundTab('tab-r1', data.board, 1);
+  buildRoundTab('tab-r2', data.doubleBoard, 2);
+  buildFinalTab(data);
+  document.getElementById('editorSection').style.display = 'block';
+  fetchNetworkIP();
+}
+
+function buildRoundTab(tabId, board, round) {
+  const mult = round === 1 ? 200 : 400;
+  const tab = document.getElementById(tabId);
+  // Category name inputs
+  let html = `<div class="editor-table-wrap"><table>
+    <thead><tr><th>Value</th>`;
+  board.categories.forEach((c,i) => {
+    html += `<th><input type="text" value="${esc(c)}" onchange="updateCat(${round},${i},this.value)" style="font-weight:700;color:var(--gold)"></th>`;
+  });
+  html += `</tr></thead><tbody>`;
+  for (let r = 0; r < 5; r++) {
+    const val = (r+1)*mult;
+    html += `<tr><td><span class="val-badge">$${val.toLocaleString()}</span></td>`;
+    for (let c = 0; c < board.categories.length; c++) {
+      const clue = board.clues[c]?.[r] || {question:'',answer:''};
+      html += `<td>
+        <input type="text" placeholder="Question (clue)" value="${esc(clue.question)}" onchange="updateClue(${round},${r},${c},'question',this.value)">
+        <input type="text" placeholder="Answer" value="${esc(clue.answer)}" onchange="updateClue(${round},${r},${c},'answer',this.value)" style="margin-top:3px;border-color:rgba(245,197,24,0.2)">
+      </td>`;
+    }
+    html += `</tr>`;
+  }
+  html += `</tbody></table></div>`;
+  tab.innerHTML = html;
+}
+
+function buildFinalTab(data) {
+  const tab = document.getElementById('tab-final');
+  tab.innerHTML = `
+    <div class="editor-table-wrap" style="padding:20px">
+      <label>Final Jeopardy Category</label>
+      <input type="text" id="finalCat" value="${esc(data.finalCategory)}" placeholder="e.g. WORLD CAPITALS" onchange="gameData.finalCategory=this.value">
+      <label style="margin-top:10px">Final Jeopardy Clue (the statement)</label>
+      <input type="text" id="finalQ" value="${esc(data.finalQuestion?.question || '')}" placeholder="This president was the first to..." onchange="gameData.finalQuestion.question=this.value">
+      <label style="margin-top:10px">Correct Answer</label>
+      <input type="text" id="finalA" value="${esc(data.finalQuestion?.answer || '')}" placeholder="Who is..." onchange="gameData.finalQuestion.answer=this.value">
+    </div>`;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['r1','r2','final'][i]===name));
+  document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+  document.getElementById('tab-'+name).style.display = 'block';
+}
+
+function updateCat(round, idx, val) {
+  const b = round === 1 ? gameData.board : gameData.doubleBoard;
+  b.categories[idx] = val;
+}
+function updateClue(round, row, col, field, val) {
+  const b = round === 1 ? gameData.board : gameData.doubleBoard;
+  if (!b.clues[col]) b.clues[col] = [];
+  if (!b.clues[col][row]) b.clues[col][row] = {};
+  b.clues[col][row][field] = val;
+}
+function esc(s) { return (s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function lockAndStart() {
+  if (!gameData) { setStatus('Generate or enter questions first.', true); return; }
+  if (!ws || ws.readyState !== 1) initWS();
+  setTimeout(() => {
+    ws.send(JSON.stringify({ type: 'SET_BOARD', ...gameData }));
+    setTimeout(() => {
+      window.location.href = '/';
+    }, 400);
+  }, ws.readyState === 1 ? 0 : 500);
+}
+
+initWS();
+</script>
+</body>
+</html>

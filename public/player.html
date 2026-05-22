@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Jeopardy! — Player</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #0a0f6e;
+    --gold: #f5c518;
+    --gold2: #ffdb4a;
+    --white: #f0eeea;
+    --dark: #03051a;
+    --mid: #131966;
+    --accent: #00d4ff;
+    --red: #e63946;
+    --green: #2dc653;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--dark);
+    color: var(--white);
+    font-family: 'Barlow', sans-serif;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* JOIN SCREEN */
+  #joinScreen {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 32px 24px; text-align: center;
+  }
+  .join-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.5rem; color: var(--gold); letter-spacing: 6px;
+    text-shadow: 0 0 30px rgba(245,197,24,0.4);
+    margin-bottom: 4px;
+  }
+  .join-sub { color: var(--accent); letter-spacing: 3px; text-transform: uppercase; font-size: 0.85rem; margin-bottom: 40px; }
+  .join-input {
+    width: 100%; max-width: 320px;
+    padding: 16px 20px;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    color: var(--white);
+    font-size: 1.3rem;
+    text-align: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+  }
+  .join-input:focus { outline: none; border-color: var(--gold); background: rgba(255,255,255,0.12); }
+  .join-btn {
+    width: 100%; max-width: 320px;
+    padding: 18px;
+    background: var(--gold);
+    border: none; border-radius: 12px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem; letter-spacing: 3px;
+    color: var(--dark);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .join-btn:active { transform: scale(0.97); }
+  .join-btn:hover { background: var(--gold2); }
+
+  /* GAME SCREEN */
+  #gameScreen {
+    display: none;
+    flex: 1; flex-direction: column;
+  }
+
+  /* Top bar */
+  .player-header {
+    background: linear-gradient(135deg, var(--blue), var(--mid));
+    border-bottom: 3px solid var(--gold);
+    padding: 12px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .ph-name { font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; letter-spacing: 2px; }
+  .ph-score { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; color: var(--gold); letter-spacing: 2px; }
+  .ph-score.negative { color: var(--red); }
+
+  /* Status pill */
+  .status-pill {
+    margin: 16px 20px 8px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    text-align: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: rgba(255,255,255,0.05);
+    color: rgba(255,255,255,0.4);
+    transition: all 0.3s;
+  }
+  .status-pill.open { background: rgba(45,198,83,0.15); color: var(--green); border: 1px solid rgba(45,198,83,0.4); }
+  .status-pill.buzzed-you { background: rgba(245,197,24,0.15); color: var(--gold); border: 1px solid rgba(245,197,24,0.4); }
+  .status-pill.buzzed-other { background: rgba(230,57,70,0.1); color: var(--red); border: 1px solid rgba(230,57,70,0.3); }
+
+  /* BUZZ BUTTON */
+  .buzz-section {
+    padding: 12px 20px;
+    display: flex; justify-content: center;
+  }
+  .buzz-btn {
+    width: 220px; height: 220px;
+    border-radius: 50%;
+    border: 6px solid var(--gold);
+    background: radial-gradient(circle at 40% 35%, #1a237e, var(--blue));
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem; letter-spacing: 4px;
+    color: var(--gold);
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 0 8px 30px rgba(245,197,24,0.25), inset 0 2px 8px rgba(255,255,255,0.1);
+    -webkit-user-select: none;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  .buzz-btn:active:not(:disabled) {
+    transform: scale(0.94);
+    box-shadow: 0 4px 16px rgba(245,197,24,0.4), inset 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .buzz-btn.active {
+    background: radial-gradient(circle at 40% 35%, #f5c518, #e8a800);
+    color: var(--dark);
+    border-color: var(--gold2);
+    box-shadow: 0 0 50px rgba(245,197,24,0.7);
+    animation: buzz-pulse 0.6s ease-in-out infinite alternate;
+  }
+  @keyframes buzz-pulse { to { box-shadow: 0 0 80px rgba(245,197,24,0.95), 0 0 20px rgba(245,197,24,0.6); } }
+  .buzz-btn:disabled {
+    opacity: 0.3; cursor: not-allowed; border-color: rgba(255,255,255,0.2);
+    box-shadow: none;
+  }
+  .buzz-btn .buzz-icon { font-size: 2.5rem; }
+  .buzz-btn .buzz-label { font-size: 1.4rem; }
+
+  /* SPEECH SECTION */
+  .speech-section {
+    padding: 0 20px 16px;
+  }
+  .speech-btn {
+    width: 100%; padding: 16px;
+    border: 2px solid rgba(0,212,255,0.4);
+    border-radius: 12px;
+    background: rgba(0,212,255,0.08);
+    color: var(--accent);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem; letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .speech-btn.recording {
+    background: rgba(230,57,70,0.15);
+    border-color: var(--red);
+    color: var(--red);
+    animation: rec-pulse 1s ease-in-out infinite alternate;
+  }
+  @keyframes rec-pulse { to { box-shadow: 0 0 20px rgba(230,57,70,0.4); } }
+  .transcript-box {
+    margin-top: 10px;
+    padding: 12px 16px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    font-style: italic;
+    color: rgba(255,255,255,0.7);
+    font-size: 0.95rem;
+    min-height: 44px;
+    display: none;
+  }
+  .transcript-box.show { display: block; }
+
+  /* CLUE DISPLAY on phone */
+  .clue-display {
+    margin: 0 20px 16px;
+    padding: 16px;
+    background: rgba(11,15,122,0.6);
+    border: 1px solid rgba(245,197,24,0.3);
+    border-radius: 12px;
+    display: none;
+  }
+  .clue-display.show { display: block; }
+  .cd-cat { font-family: 'Barlow Condensed', sans-serif; font-size: 0.8rem; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+  .cd-val { font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; color: var(--gold); margin-bottom: 8px; }
+  .cd-q { font-size: 0.95rem; line-height: 1.4; }
+
+  /* WAITING STATE */
+  .waiting-msg {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 40px 24px; text-align: center;
+    color: rgba(255,255,255,0.4);
+  }
+  .waiting-icon { font-size: 3rem; margin-bottom: 12px; }
+  .waiting-text { font-family: 'Barlow Condensed', sans-serif; letter-spacing: 2px; text-transform: uppercase; font-size: 1rem; }
+
+  /* FINAL JEOPARDY on phone */
+  #finalSection {
+    display: none;
+    flex-direction: column;
+    padding: 20px;
+    gap: 14px;
+  }
+  #finalSection.show { display: flex; }
+  .final-phone-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem; color: var(--gold); letter-spacing: 4px; text-align: center;
+  }
+  .final-phone-cat {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem; color: var(--accent); letter-spacing: 2px; text-align: center;
+  }
+  .final-phone-q {
+    background: rgba(11,15,122,0.6);
+    border: 1px solid rgba(245,197,24,0.3);
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 1rem; line-height: 1.5;
+    display: none;
+  }
+  .final-phone-q.show { display: block; }
+  .wager-input {
+    width: 100%; padding: 14px;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    color: var(--gold);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem; text-align: center; letter-spacing: 2px;
+  }
+  .wager-input:focus { outline: none; background: rgba(255,255,255,0.12); }
+  .answer-input {
+    width: 100%; padding: 14px;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    color: var(--white);
+    font-family: 'Barlow', sans-serif;
+    font-size: 1.1rem;
+    display: none;
+  }
+  .answer-input.show { display: block; }
+  .answer-input:focus { outline: none; border-color: var(--accent); }
+  .submit-btn {
+    width: 100%; padding: 16px;
+    background: var(--gold);
+    border: none; border-radius: 10px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem; letter-spacing: 2px;
+    color: var(--dark);
+    cursor: pointer;
+  }
+  .submit-btn:active { transform: scale(0.97); }
+  .submit-btn:disabled { opacity: 0.4; cursor: default; }
+  .submitted-msg {
+    text-align: center; color: var(--green);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem; letter-spacing: 2px;
+    display: none; padding: 10px;
+  }
+  .submitted-msg.show { display: block; }
+
+  /* Other players scores on phone */
+  .others-scores {
+    margin: 0 20px;
+  }
+  .others-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.75rem; color: rgba(255,255,255,0.35);
+    letter-spacing: 2px; text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .others-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .other-chip {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.6);
+  }
+  .other-chip.buzzing-other { border-color: var(--red); color: var(--red); }
+</style>
+</head>
+<body>
+
+<!-- JOIN -->
+<div id="joinScreen">
+  <div class="join-logo">JEOPARDY!</div>
+  <div class="join-sub">Party Edition</div>
+  <input class="join-input" type="text" id="nameInput" placeholder="Your Name" maxlength="20" autocomplete="off" autocorrect="off">
+  <button class="join-btn" onclick="joinGame()">Join Game</button>
+</div>
+
+<!-- GAME -->
+<div id="gameScreen">
+  <div class="player-header">
+    <div class="ph-name" id="myName">—</div>
+    <div class="ph-score" id="myScore">$0</div>
+  </div>
+
+  <div class="status-pill" id="statusPill">Waiting for game...</div>
+
+  <div id="mainSection">
+    <div class="clue-display" id="clueDisplay">
+      <div class="cd-cat" id="cdCat"></div>
+      <div class="cd-val" id="cdVal"></div>
+      <div class="cd-q" id="cdQ"></div>
+    </div>
+
+    <div class="buzz-section">
+      <button class="buzz-btn" id="buzzBtn" disabled onclick="buzzIn()">
+        <span class="buzz-icon">🔔</span>
+        <span class="buzz-label">BUZZ IN</span>
+      </button>
+    </div>
+
+    <div class="speech-section">
+      <button class="speech-btn" id="speechBtn" onclick="toggleSpeech()">
+        🎤 Hold to Answer
+      </button>
+      <div class="transcript-box" id="transcriptBox"></div>
+    </div>
+
+    <div class="others-scores">
+      <div class="others-title">Scores</div>
+      <div class="others-list" id="othersList"></div>
+    </div>
+  </div>
+
+  <!-- FINAL JEOPARDY section -->
+  <div id="finalSection">
+    <div class="final-phone-title">Final Jeopardy!</div>
+    <div class="final-phone-cat" id="finalPhoneCat"></div>
+    <div class="final-phone-q" id="finalPhoneQ"></div>
+
+    <!-- Wager -->
+    <div id="wagerSection">
+      <p style="font-size:0.85rem; color:rgba(255,255,255,0.5); text-align:center; margin-bottom:6px">Enter your wager (max: <span id="maxWagerDisplay">$0</span>)</p>
+      <input class="wager-input" type="number" id="wagerInput" placeholder="0" min="0">
+      <button class="submit-btn" id="wagerSubmitBtn" onclick="submitWager()" style="margin-top:10px">Submit Wager</button>
+      <div class="submitted-msg" id="wagerSubmitted">✓ Wager Locked In!</div>
+    </div>
+
+    <!-- Answer -->
+    <div id="answerSection" style="display:none">
+      <textarea class="answer-input show" id="answerInput" rows="3" placeholder="Write your answer..." style="resize:none"></textarea>
+      <button class="speech-btn" id="finalSpeechBtn" onclick="toggleFinalSpeech()" style="margin-top:8px">🎤 Speak Answer</button>
+      <button class="submit-btn" id="answerSubmitBtn" onclick="submitFinalAnswer()" style="margin-top:10px">Submit Answer</button>
+      <div class="submitted-msg" id="answerSubmitted">✓ Answer Locked In!</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let ws, myId = null, myName = '';
+let state = {};
+let recognition = null;
+let isRecording = false;
+let buzzEnabled = false;
+let hasBuzzed = false;
+
+const savedId = sessionStorage.getItem('jeopardyPlayerId');
+const savedName = sessionStorage.getItem('jeopardyPlayerName');
+if (savedId && savedName) {
+  document.getElementById('nameInput').value = savedName;
+}
+
+function initWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}`);
+  ws.onopen = () => {
+    if (savedId && savedName) rejoin();
+  };
+  ws.onmessage = (e) => handleMsg(JSON.parse(e.data));
+  ws.onclose = () => setTimeout(initWS, 2000);
+}
+
+function send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+function joinGame() {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) { document.getElementById('nameInput').focus(); return; }
+  myName = name;
+  sessionStorage.setItem('jeopardyPlayerName', name);
+  send({ type: 'PLAYER_JOIN', name, id: savedId || undefined });
+}
+function rejoin() {
+  myName = savedName;
+  send({ type: 'PLAYER_JOIN', name: savedName, id: savedId });
+}
+
+function handleMsg(msg) {
+  switch (msg.type) {
+    case 'JOINED':
+      myId = msg.id;
+      sessionStorage.setItem('jeopardyPlayerId', myId);
+      state = msg.state;
+      document.getElementById('joinScreen').style.display = 'none';
+      document.getElementById('gameScreen').style.display = 'flex';
+      document.getElementById('gameScreen').style.flexDirection = 'column';
+      renderGameScreen();
+      break;
+    case 'FULL_STATE':
+      state = msg.state;
+      renderGameScreen();
+      break;
+    case 'PLAYER_UPDATE':
+      state.players = msg.players;
+      updateMyScore();
+      renderOthers();
+      break;
+    case 'CLUE_SELECTED':
+      state.currentClue = msg.clue;
+      state.buzzOpen = msg.buzzOpen;
+      hasBuzzed = false;
+      updateBuzzBtn();
+      showClueOnPhone(msg.clue);
+      updateStatusPill();
+      break;
+    case 'BUZZ_OPEN':
+      state.buzzOpen = true;
+      state.buzzedPlayer = null;
+      hasBuzzed = false;
+      updateBuzzBtn();
+      updateStatusPill();
+      vibrate([100]);
+      break;
+    case 'BUZZED':
+      state.buzzOpen = false;
+      state.buzzedPlayer = msg.playerId;
+      updateBuzzBtn();
+      updateStatusPill();
+      if (msg.playerId === myId) vibrate([200,100,200]);
+      break;
+    case 'JUDGMENT':
+      state.players = msg.players;
+      updateMyScore();
+      renderOthers();
+      if (msg.correct && msg.playerId === myId) {
+        setStatus('✓ Correct!', 'buzzed-you');
+        vibrate([100,50,100,50,300]);
+      } else if (!msg.correct && msg.playerId === myId) {
+        setStatus('✗ Wrong', 'buzzed-other');
+      }
+      if (!msg.correct && state.buzzOpen) { hasBuzzed = false; updateBuzzBtn(); }
+      break;
+    case 'CLUE_DISMISSED':
+      state.currentClue = null;
+      state.buzzOpen = false;
+      state.buzzedPlayer = null;
+      hasBuzzed = false;
+      document.getElementById('clueDisplay').classList.remove('show');
+      setStatus('Waiting...', '');
+      updateBuzzBtn();
+      break;
+    case 'FINAL_START':
+      showFinalSection(msg.category);
+      break;
+    case 'FINAL_QUESTION':
+      document.getElementById('finalPhoneQ').textContent = msg.question;
+      document.getElementById('finalPhoneQ').classList.add('show');
+      document.getElementById('wagerSection').style.display = 'none';
+      document.getElementById('answerSection').style.display = 'block';
+      break;
+    case 'FINAL_JUDGMENT':
+      state.players = msg.players;
+      updateMyScore();
+      break;
+    case 'GAME_OVER':
+      state.players = msg.players;
+      updateMyScore();
+      setStatus('🏆 Game Over!', 'buzzed-you');
+      break;
+  }
+}
+
+function renderGameScreen() {
+  updateMyScore();
+  renderOthers();
+  updateStatusPill();
+  updateBuzzBtn();
+  if (state.phase === 'final') showFinalSection(state.finalCategory);
+  if (state.currentClue) showClueOnPhone(state.currentClue);
+}
+
+function updateMyScore() {
+  const me = state.players?.[myId];
+  if (!me) return;
+  document.getElementById('myName').textContent = me.name;
+  const scoreEl = document.getElementById('myScore');
+  scoreEl.textContent = `$${me.score.toLocaleString()}`;
+  scoreEl.className = 'ph-score' + (me.score < 0 ? ' negative' : '');
+  document.getElementById('maxWagerDisplay').textContent = `$${Math.max(0, me.score).toLocaleString()}`;
+}
+
+function renderOthers() {
+  const list = document.getElementById('othersList');
+  list.innerHTML = Object.entries(state.players || {})
+    .map(([id, p]) => `<div class="other-chip ${id === state.buzzedPlayer && id !== myId ? 'buzzing-other' : ''}">${p.name}: $${p.score.toLocaleString()}</div>`)
+    .join('');
+}
+
+function showClueOnPhone(clue) {
+  if (!clue) return;
+  const board = state.round === 1 ? state.board : state.doubleBoard;
+  document.getElementById('cdCat').textContent = board?.categories?.[clue.col] || '';
+  document.getElementById('cdVal').textContent = clue.isDailyDouble
+    ? `DAILY DOUBLE${clue.ddWager ? ' — Wager: $'+clue.ddWager.toLocaleString() : ''}`
+    : `$${clue.value?.toLocaleString()}`;
+  document.getElementById('cdQ').textContent = clue.question || '';
+  document.getElementById('clueDisplay').classList.add('show');
+}
+
+function updateBuzzBtn() {
+  const btn = document.getElementById('buzzBtn');
+  const isMyBuzz = state.buzzedPlayer === myId;
+  const isSomeoneElse = state.buzzedPlayer && state.buzzedPlayer !== myId;
+  if (isMyBuzz) {
+    btn.disabled = true;
+    btn.classList.add('active');
+    btn.querySelector('.buzz-label').textContent = 'YOU BUZZED!';
+  } else {
+    btn.classList.remove('active');
+    btn.querySelector('.buzz-label').textContent = 'BUZZ IN';
+    btn.disabled = !state.buzzOpen || hasBuzzed || isSomeoneElse || state.phase === 'final' || state.phase === 'lobby';
+  }
+}
+
+function updateStatusPill() {
+  const isMyBuzz = state.buzzedPlayer === myId;
+  const isSomeoneElse = state.buzzedPlayer && state.buzzedPlayer !== myId;
+  if (isMyBuzz) {
+    setStatus('🔔 You buzzed in — answer now!', 'buzzed-you');
+  } else if (isSomeoneElse) {
+    const name = state.players?.[state.buzzedPlayer]?.name || 'Someone';
+    setStatus(`${name} buzzed in`, 'buzzed-other');
+  } else if (state.buzzOpen) {
+    setStatus('🟢 Buzz is open!', 'open');
+  } else if (state.currentClue) {
+    setStatus('Waiting for buzz...', '');
+  } else {
+    setStatus('Waiting for next clue...', '');
+  }
+}
+
+function setStatus(text, cls) {
+  const pill = document.getElementById('statusPill');
+  pill.textContent = text;
+  pill.className = 'status-pill ' + cls;
+}
+
+function buzzIn() {
+  if (!state.buzzOpen || hasBuzzed || !myId) return;
+  hasBuzzed = true;
+  send({ type: 'BUZZ_IN', playerId: myId });
+  vibrate([150]);
+}
+
+function vibrate(pattern) {
+  try { navigator.vibrate?.(pattern); } catch {}
+}
+
+/* ── SPEECH ── */
+function initSpeech() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) return null;
+  const r = new SpeechRecognition();
+  r.continuous = false;
+  r.interimResults = true;
+  r.lang = 'en-US';
+  return r;
+}
+
+function toggleSpeech() {
+  if (isRecording) stopRecording();
+  else startRecording();
+}
+
+function startRecording() {
+  if (!recognition) recognition = initSpeech();
+  if (!recognition) { alert('Speech recognition not supported on this browser.'); return; }
+  isRecording = true;
+  const btn = document.getElementById('speechBtn');
+  btn.classList.add('recording');
+  btn.textContent = '🔴 Listening... (tap to stop)';
+  document.getElementById('transcriptBox').classList.add('show');
+  document.getElementById('transcriptBox').textContent = '...';
+  recognition.onresult = (e) => {
+    let transcript = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      transcript += e.results[i][0].transcript;
+    }
+    document.getElementById('transcriptBox').textContent = transcript;
+    if (e.results[e.results.length-1].isFinal) {
+      send({ type: 'SPEECH_ANSWER', playerId: myId, transcript });
+    }
+  };
+  recognition.onend = () => stopRecording();
+  recognition.onerror = () => stopRecording();
+  recognition.start();
+}
+
+function stopRecording() {
+  isRecording = false;
+  recognition?.stop();
+  const btn = document.getElementById('speechBtn');
+  btn.classList.remove('recording');
+  btn.textContent = '🎤 Hold to Answer';
+}
+
+/* ── FINAL JEOPARDY ── */
+function showFinalSection(category) {
+  document.getElementById('mainSection').style.display = 'none';
+  document.getElementById('finalSection').classList.add('show');
+  document.getElementById('finalPhoneCat').textContent = category || '';
+  document.getElementById('statusPill').textContent = 'Final Jeopardy — enter your wager';
+}
+
+function submitWager() {
+  const me = state.players?.[myId];
+  const max = Math.max(0, me?.score || 0);
+  const wager = Math.max(0, Math.min(parseInt(document.getElementById('wagerInput').value) || 0, max));
+  send({ type: 'FINAL_WAGER', playerId: myId, wager });
+  document.getElementById('wagerSubmitBtn').disabled = true;
+  document.getElementById('wagerInput').disabled = true;
+  document.getElementById('wagerSubmitted').classList.add('show');
+}
+
+let finalRecognition = null;
+let finalIsRecording = false;
+function toggleFinalSpeech() {
+  if (finalIsRecording) stopFinalRecording();
+  else startFinalRecording();
+}
+function startFinalRecording() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) { alert('Speech recognition not supported.'); return; }
+  if (!finalRecognition) {
+    finalRecognition = new SpeechRecognition();
+    finalRecognition.continuous = false;
+    finalRecognition.interimResults = false;
+    finalRecognition.lang = 'en-US';
+  }
+  finalIsRecording = true;
+  document.getElementById('finalSpeechBtn').classList.add('recording');
+  document.getElementById('finalSpeechBtn').textContent = '🔴 Listening...';
+  finalRecognition.onresult = (e) => {
+    const t = e.results[0][0].transcript;
+    document.getElementById('answerInput').value = t;
+  };
+  finalRecognition.onend = stopFinalRecording;
+  finalRecognition.start();
+}
+function stopFinalRecording() {
+  finalIsRecording = false;
+  finalRecognition?.stop();
+  document.getElementById('finalSpeechBtn').classList.remove('recording');
+  document.getElementById('finalSpeechBtn').textContent = '🎤 Speak Answer';
+}
+
+function submitFinalAnswer() {
+  const answer = document.getElementById('answerInput').value.trim();
+  if (!answer) return;
+  send({ type: 'FINAL_ANSWER', playerId: myId, answer });
+  document.getElementById('answerSubmitBtn').disabled = true;
+  document.getElementById('answerInput').disabled = true;
+  document.getElementById('answerSubmitted').classList.add('show');
+}
+
+initWS();
+</script>
+</body>
+</html>

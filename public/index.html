@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jeopardy! — Host Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #0b0f7a;
+    --blue2: #0d1490;
+    --gold: #f5c518;
+    --gold2: #ffdb4a;
+    --white: #f0eeea;
+    --dark: #03051a;
+    --mid: #131966;
+    --accent: #00d4ff;
+    --red: #e63946;
+    --green: #2dc653;
+    --cell-bg: #0e1585;
+    --cell-hover: #1a237e;
+    --shadow: 0 4px 24px rgba(0,0,0,0.5);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--dark);
+    color: var(--white);
+    font-family: 'Barlow Condensed', sans-serif;
+    height: 100vh; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+
+  /* ── BOARD ── */
+  #boardView {
+    display: flex; flex-direction: column;
+    height: 100vh;
+  }
+  .score-bar {
+    display: flex; gap: 8px; padding: 8px 12px;
+    background: var(--dark);
+    border-bottom: 2px solid var(--gold);
+    flex-shrink: 0;
+  }
+  .player-chip {
+    flex: 1; text-align: center;
+    background: var(--blue);
+    border: 2px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 6px 8px;
+    position: relative;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .player-chip.buzzing {
+    border-color: var(--gold);
+    box-shadow: 0 0 20px rgba(245,197,24,0.6);
+    animation: pulse 0.5s ease-in-out infinite alternate;
+  }
+  @keyframes pulse { to { box-shadow: 0 0 35px rgba(245,197,24,0.9); } }
+  .player-chip .pname {
+    font-size: 0.8rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: rgba(255,255,255,0.8);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .player-chip .pscore {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem; color: var(--gold);
+    letter-spacing: 2px;
+  }
+  .player-chip .pscore.negative { color: var(--red); }
+
+  .round-banner {
+    text-align: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem; letter-spacing: 4px;
+    color: var(--accent); padding: 4px;
+    background: rgba(0,212,255,0.07);
+    flex-shrink: 0;
+  }
+
+  .board {
+    flex: 1;
+    display: grid;
+    gap: 4px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  .cat-header {
+    background: var(--blue2);
+    border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(0.8rem, 1.5vw, 1.3rem);
+    letter-spacing: 2px;
+    color: var(--white);
+    padding: 6px;
+    line-height: 1.2;
+  }
+  .clue-cell {
+    background: var(--cell-bg);
+    border: 2px solid rgba(255,255,255,0.08);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+    font-family: 'Bebas Neue', sans-serif;
+    color: var(--gold);
+    font-size: clamp(1rem, 2.5vw, 2rem);
+    letter-spacing: 2px;
+    user-select: none;
+    position: relative;
+  }
+  .clue-cell:hover:not(.used) {
+    background: var(--cell-hover);
+    transform: scale(1.03);
+    box-shadow: 0 0 20px rgba(245,197,24,0.3);
+    border-color: var(--gold);
+    z-index: 1;
+  }
+  .clue-cell.used { opacity: 0.1; cursor: default; pointer-events: none; }
+  .clue-cell.dd-cell::after {
+    content: 'DD';
+    position: absolute; top: 4px; right: 6px;
+    font-size: 0.55rem; color: var(--red);
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 1px;
+  }
+
+  /* ── CLUE OVERLAY ── */
+  #clueView {
+    display: none;
+    position: fixed; inset: 0;
+    background: var(--blue2);
+    flex-direction: column;
+    z-index: 100;
+  }
+  #clueView.show { display: flex; }
+  .clue-top {
+    background: var(--blue);
+    border-bottom: 3px solid var(--gold);
+    padding: 12px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0;
+  }
+  .clue-cat-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem; letter-spacing: 3px; color: var(--accent);
+  }
+  .clue-value-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem; color: var(--gold); letter-spacing: 3px;
+  }
+  .clue-body {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    padding: 40px;
+  }
+  .clue-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2rem, 5vw, 4.5rem);
+    text-align: center;
+    line-height: 1.15;
+    color: var(--white);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    max-width: 900px;
+  }
+  .answer-reveal {
+    text-align: center;
+    padding: 16px 40px 0;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.4rem;
+    color: var(--gold2);
+    display: none;
+  }
+  .answer-reveal.show { display: block; }
+  .answer-reveal strong { color: var(--white); }
+
+  /* ── BUZZ PANEL ── */
+  .buzz-panel {
+    background: rgba(0,0,0,0.4);
+    border-top: 2px solid rgba(255,255,255,0.1);
+    padding: 12px 20px;
+    display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .buzz-status {
+    flex: 1;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 2px;
+  }
+  .buzz-status.open { color: var(--green); }
+  .buzz-status.closed { color: rgba(255,255,255,0.4); }
+  .buzz-status.buzzed { color: var(--gold); }
+  .speech-box {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 1rem;
+    color: var(--accent);
+    min-width: 200px;
+    max-width: 400px;
+    font-style: italic;
+    display: none;
+  }
+  .speech-box.show { display: block; }
+  .hbtn {
+    padding: 10px 18px;
+    border: none; border-radius: 6px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .hbtn:active { transform: scale(0.97); }
+  .hbtn-green { background: var(--green); color: #001; }
+  .hbtn-green:hover { background: #25b048; }
+  .hbtn-red { background: var(--red); color: white; }
+  .hbtn-red:hover { background: #c62d38; }
+  .hbtn-blue { background: var(--mid); color: var(--white); border: 1px solid rgba(255,255,255,0.2); }
+  .hbtn-blue:hover { background: var(--blue2); }
+  .hbtn-gold { background: var(--gold); color: var(--dark); }
+  .hbtn-gold:hover { background: var(--gold2); }
+  .hbtn:disabled { opacity: 0.3; cursor: default; }
+
+  /* ── DD WAGER ── */
+  #ddWagerPanel {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(3,5,26,0.92);
+    z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  #ddWagerPanel.show { display: flex; }
+  .dd-box {
+    background: var(--blue2);
+    border: 3px solid var(--gold);
+    border-radius: 16px;
+    padding: 40px 48px;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(245,197,24,0.3);
+  }
+  .dd-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3rem; color: var(--red);
+    letter-spacing: 4px; margin-bottom: 8px;
+    text-shadow: 0 0 20px rgba(230,57,70,0.7);
+  }
+  .dd-player-name { font-size: 1.3rem; color: var(--accent); margin-bottom: 20px; }
+  .dd-wager-input {
+    width: 200px; padding: 14px;
+    background: rgba(255,255,255,0.1);
+    border: 2px solid var(--gold);
+    border-radius: 8px;
+    color: var(--gold);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem; text-align: center;
+    letter-spacing: 2px;
+  }
+  .dd-wager-input:focus { outline: none; background: rgba(255,255,255,0.15); }
+
+  /* ── FINAL JEOPARDY ── */
+  #finalView {
+    display: none;
+    position: fixed; inset: 0;
+    background: var(--dark);
+    flex-direction: column;
+    z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  #finalView.show { display: flex; }
+  .final-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3rem; letter-spacing: 6px; color: var(--gold);
+    text-shadow: 0 0 30px rgba(245,197,24,0.5);
+    margin-bottom: 8px;
+  }
+  .final-category-display {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.5rem; color: var(--accent);
+    letter-spacing: 4px; margin-bottom: 32px;
+  }
+  .final-body { text-align: center; max-width: 800px; padding: 0 20px; }
+  .final-question-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    color: var(--white); line-height: 1.2;
+    display: none;
+    margin-bottom: 24px;
+  }
+  .final-question-text.show { display: block; }
+  .final-players-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+    width: 100%; max-width: 900px;
+    margin-top: 24px;
+    padding: 0 20px;
+  }
+  .final-player-card {
+    background: var(--blue);
+    border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+    transition: border-color 0.3s;
+  }
+  .final-player-card.wagered { border-color: var(--green); }
+  .final-player-card.answered { border-color: var(--gold); }
+  .final-player-card.correct-card { border-color: var(--green); background: rgba(45,198,83,0.15); }
+  .final-player-card.wrong-card { border-color: var(--red); background: rgba(230,57,70,0.1); }
+  .fpc-name { font-weight: 700; font-size: 1rem; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 1px; }
+  .fpc-score { font-family: 'Bebas Neue', sans-serif; font-size: 1.6rem; color: var(--gold); }
+  .fpc-wager { font-size: 0.85rem; color: rgba(255,255,255,0.5); margin-top: 4px; }
+  .fpc-answer { font-size: 0.9rem; color: var(--accent); margin-top: 6px; font-style: italic; display: none; }
+  .fpc-answer.show { display: block; }
+  .fpc-btns { display: flex; gap: 6px; margin-top: 8px; display: none; }
+  .fpc-btns.show { display: flex; }
+
+  /* ── LOBBY ── */
+  #lobbyView {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px;
+  }
+  .lobby-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(3rem, 8vw, 7rem);
+    color: var(--gold);
+    letter-spacing: 8px;
+    text-shadow: 0 0 40px rgba(245,197,24,0.4);
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .lobby-sub {
+    font-size: 1rem; color: var(--accent); letter-spacing: 3px;
+    text-transform: uppercase; margin-bottom: 40px;
+  }
+  .join-url-display {
+    background: rgba(255,255,255,0.06);
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    padding: 16px 28px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    color: var(--white);
+    letter-spacing: 3px;
+    margin-bottom: 32px;
+  }
+  .join-url-display span { color: var(--accent); }
+  .player-list-lobby {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    justify-content: center; margin-bottom: 32px;
+  }
+  .lobby-chip {
+    background: var(--blue);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-size: 1.1rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .lobby-actions { display: flex; gap: 12px; }
+  .big-btn {
+    padding: 16px 36px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem; letter-spacing: 3px;
+    border: none; border-radius: 10px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .big-btn:hover { transform: translateY(-2px); }
+  .big-btn-gold { background: var(--gold); color: var(--dark); }
+  .big-btn-gold:hover { box-shadow: 0 8px 30px rgba(245,197,24,0.5); }
+  .big-btn-blue { background: var(--mid); color: var(--white); border: 1px solid rgba(255,255,255,0.2); }
+
+  /* ── GAME OVER ── */
+  #gameOverView {
+    display: none;
+    position: fixed; inset: 0;
+    background: var(--dark);
+    z-index: 300;
+    flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+  }
+  #gameOverView.show { display: flex; }
+  .go-title { font-family: 'Bebas Neue', sans-serif; font-size: 4rem; color: var(--gold); letter-spacing: 6px; margin-bottom: 8px; }
+  .go-podium { display: flex; align-items: flex-end; gap: 8px; margin: 32px 0; }
+  .go-place {
+    background: var(--blue);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 10px 10px 0 0;
+    padding: 16px 24px;
+    text-align: center; min-width: 120px;
+  }
+  .go-place.first { background: var(--blue2); border-color: var(--gold); height: 180px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .go-place.second { height: 140px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .go-place.third { height: 110px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .go-rank { font-size: 2rem; }
+  .go-pname { font-weight: 700; font-size: 1rem; text-transform: uppercase; margin-top: 4px; }
+  .go-pscore { font-family: 'Bebas Neue', sans-serif; font-size: 1.8rem; color: var(--gold); }
+
+  /* ── ROUND TRANSITION ── */
+  #transitionView {
+    display: none;
+    position: fixed; inset: 0;
+    background: var(--dark);
+    z-index: 250;
+    align-items: center; justify-content: center;
+    flex-direction: column;
+    text-align: center;
+  }
+  #transitionView.show { display: flex; }
+  .trans-title { font-family: 'Bebas Neue', sans-serif; font-size: 5rem; color: var(--gold); letter-spacing: 8px; }
+  .trans-sub { font-size: 1.2rem; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; margin-top: 8px; margin-bottom: 32px; }
+
+  /* notification toast */
+  #toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(10,15,110,0.95);
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    padding: 14px 28px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem; letter-spacing: 2px;
+    color: var(--white);
+    z-index: 500;
+    opacity: 0; transition: opacity 0.3s;
+    pointer-events: none;
+    text-align: center;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- LOBBY -->
+<div id="lobbyView">
+  <div class="lobby-title">JEOPARDY!</div>
+  <div class="lobby-sub">Party Edition</div>
+  <div class="join-url-display">Players join at: <span id="lobbyUrl">loading...</span></div>
+  <div class="player-list-lobby" id="lobbyPlayers"></div>
+  <div class="lobby-actions">
+    <button class="big-btn big-btn-gold" onclick="goToSetup()">⚙ Setup Game</button>
+    <button class="big-btn big-btn-blue" id="startBtn" onclick="startGame()" disabled>▶ Start</button>
+  </div>
+</div>
+
+<!-- BOARD VIEW -->
+<div id="boardView" style="display:none">
+  <div class="score-bar" id="scoreBar"></div>
+  <div class="round-banner" id="roundBanner"></div>
+  <div class="board" id="board"></div>
+</div>
+
+<!-- CLUE OVERLAY -->
+<div id="clueView">
+  <div class="clue-top">
+    <span class="clue-cat-label" id="clueCat"></span>
+    <span class="clue-value-label" id="clueVal"></span>
+  </div>
+  <div class="clue-body">
+    <div class="clue-text" id="clueText"></div>
+  </div>
+  <div class="answer-reveal" id="answerReveal">
+    Correct answer: <strong id="answerText"></strong>
+  </div>
+  <div class="buzz-panel">
+    <div class="buzz-status closed" id="buzzStatus">WAITING</div>
+    <div class="speech-box" id="speechBox"></div>
+    <button class="hbtn hbtn-blue" id="openBuzzBtn" onclick="send({type:'OPEN_BUZZ'})">📡 Open Buzz</button>
+    <button class="hbtn hbtn-green" id="correctBtn" onclick="judgeCorrect()" disabled>✓ Correct</button>
+    <button class="hbtn hbtn-red" id="wrongBtn" onclick="judgeWrong()" disabled>✗ Wrong</button>
+    <button class="hbtn hbtn-gold" onclick="toggleAnswer()">👁 Answer</button>
+    <button class="hbtn hbtn-blue" onclick="skipClue()">⏭ Skip</button>
+  </div>
+</div>
+
+<!-- DAILY DOUBLE WAGER PANEL -->
+<div id="ddWagerPanel">
+  <div class="dd-box">
+    <div class="dd-label">Daily Double!</div>
+    <div class="dd-player-name" id="ddPlayerName"></div>
+    <p style="color:rgba(255,255,255,0.6); margin-bottom:16px; font-size:0.9rem">Enter wager amount:</p>
+    <input class="dd-wager-input" type="number" id="ddWagerInput" min="5" placeholder="0">
+    <div style="margin-top: 16px; display:flex; gap:10px; justify-content:center">
+      <button class="hbtn hbtn-gold" onclick="submitDDWager()">Submit Wager</button>
+      <button class="hbtn hbtn-blue" onclick="closeDDPanel()">Cancel</button>
+    </div>
+    <p style="color:rgba(255,255,255,0.4); font-size:0.8rem; margin-top:12px" id="ddMaxNote"></p>
+  </div>
+</div>
+
+<!-- FINAL JEOPARDY -->
+<div id="finalView">
+  <div class="final-title">Final Jeopardy!</div>
+  <div class="final-category-display" id="finalCatDisplay"></div>
+  <div class="final-body">
+    <div class="final-question-text" id="finalQuestionDisplay"></div>
+    <div style="display:flex; gap:12px; justify-content:center; margin-top:16px; flex-wrap:wrap" id="finalControls">
+      <button class="hbtn hbtn-gold" id="revealQBtn" onclick="revealFinalQuestion()">🎯 Reveal Question</button>
+      <button class="hbtn hbtn-blue" onclick="revealFinalAnswer()">👁 Show Correct Answer</button>
+    </div>
+    <div class="answer-reveal" id="finalAnswerReveal" style="margin-top:16px">
+      Correct answer: <strong id="finalAnswerText"></strong>
+    </div>
+  </div>
+  <div class="final-players-grid" id="finalPlayersGrid"></div>
+</div>
+
+<!-- ROUND TRANSITION -->
+<div id="transitionView">
+  <div class="trans-title" id="transTitle"></div>
+  <div class="trans-sub" id="transSub"></div>
+  <button class="big-btn big-btn-gold" onclick="confirmNextRound()">▶ Begin Round</button>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameOverView">
+  <div class="go-title">🏆 Game Over</div>
+  <div class="go-podium" id="podium"></div>
+  <button class="big-btn big-btn-blue" onclick="resetToLobby()" style="margin-top:16px">↩ Play Again</button>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+let ws, state = {};
+let currentBuzzedPlayer = null;
+let answerShown = false;
+let ddWagerTarget = null;
+
+function send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); }
+function toast(msg, dur=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function initWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}`);
+  ws.onopen = () => send({ type: 'HOST_CONNECT' });
+  ws.onmessage = (e) => handleMsg(JSON.parse(e.data));
+  ws.onclose = () => setTimeout(initWS, 2000);
+}
+
+function handleMsg(msg) {
+  switch (msg.type) {
+    case 'FULL_STATE':
+      state = msg.state;
+      renderAll();
+      break;
+    case 'PLAYER_UPDATE':
+      state.players = msg.players;
+      renderScoreBar();
+      renderLobbyPlayers();
+      break;
+    case 'CLUE_SELECTED':
+      state.currentClue = msg.clue;
+      state.buzzOpen = msg.buzzOpen;
+      currentBuzzedPlayer = null;
+      answerShown = false;
+      showClueView();
+      break;
+    case 'BUZZ_OPEN':
+      state.buzzOpen = true;
+      currentBuzzedPlayer = null;
+      updateBuzzUI();
+      break;
+    case 'BUZZED':
+      currentBuzzedPlayer = msg.playerId;
+      state.buzzedPlayer = msg.playerId;
+      state.buzzOpen = false;
+      updateBuzzUI();
+      toast(`🔔 ${msg.playerName} buzzed in!`);
+      break;
+    case 'SPEECH_ANSWER':
+      const box = document.getElementById('speechBox');
+      box.textContent = `${state.players[msg.playerId]?.name}: "${msg.transcript}"`;
+      box.classList.add('show');
+      break;
+    case 'JUDGMENT':
+      state.players = msg.players;
+      renderScoreBar();
+      if (!msg.correct && state.buzzOpen) updateBuzzUI();
+      if (msg.correct) { currentBuzzedPlayer = null; closeClueView(); }
+      break;
+    case 'CLUE_DISMISSED':
+      closeClueView();
+      break;
+    case 'ROUND_COMPLETE':
+      showRoundTransition(msg.round);
+      break;
+    case 'DD_WAGER':
+      // host manually set via panel already
+      break;
+    case 'DD_WAGER_ACCEPTED':
+      document.getElementById('ddWagerPanel').classList.remove('show');
+      updateClueDisplay();
+      break;
+    case 'FINAL_START':
+      showFinalView(msg.category);
+      break;
+    case 'FINAL_WAGER_IN':
+      markPlayerWagered(msg.playerId);
+      break;
+    case 'ALL_WAGERED':
+      toast('✅ All players have wagered!', 3000);
+      document.getElementById('revealQBtn').style.background = 'var(--green)';
+      break;
+    case 'FINAL_ANSWER_IN':
+      markPlayerAnswered(msg.playerId, msg.answer);
+      break;
+    case 'ALL_ANSWERED':
+      toast('✅ All players answered!', 3000);
+      break;
+    case 'FINAL_JUDGMENT':
+      state.players = msg.players;
+      updateFinalCard(msg.playerId, msg.correct, msg.wager);
+      renderScoreBar();
+      break;
+    case 'GAME_OVER':
+      state.players = msg.players;
+      showGameOver();
+      break;
+  }
+}
+
+function renderAll() {
+  if (state.phase === 'lobby') showLobby();
+  else if (state.phase === 'jeopardy' || state.phase === 'double') showBoard();
+  else if (state.phase === 'final') showFinalView(state.finalCategory);
+  renderScoreBar();
+  renderLobbyPlayers();
+  fetchAndShowJoinUrl();
+}
+
+/* ── LOBBY ── */
+function showLobby() {
+  document.getElementById('lobbyView').style.display = 'flex';
+  document.getElementById('boardView').style.display = 'none';
+}
+function renderLobbyPlayers() {
+  const el = document.getElementById('lobbyPlayers');
+  const players = Object.values(state.players || {});
+  el.innerHTML = players.map(p => `<div class="lobby-chip">${p.name}</div>`).join('');
+  document.getElementById('startBtn').disabled = players.length < 1 || !state.board;
+}
+function goToSetup() { window.location.href = '/setup.html'; }
+function startGame() { send({ type: 'START_GAME' }); }
+
+async function fetchAndShowJoinUrl() {
+  try {
+    const r = await fetch('/api/network');
+    const d = await r.json();
+    const ip = d.ips[0] || location.hostname;
+    const url = `http://${ip}:${location.port || 3000}/player.html`;
+    document.getElementById('lobbyUrl').textContent = url;
+  } catch {}
+}
+
+/* ── BOARD ── */
+function showBoard() {
+  document.getElementById('lobbyView').style.display = 'none';
+  document.getElementById('boardView').style.display = 'flex';
+  document.getElementById('clueView').classList.remove('show');
+  renderBoard();
+  renderScoreBar();
+  document.getElementById('roundBanner').textContent =
+    state.round === 1 ? '— JEOPARDY ROUND —' : '— DOUBLE JEOPARDY —';
+}
+
+function renderBoard() {
+  const board = state.round === 1 ? state.board : state.doubleBoard;
+  if (!board) return;
+  const numCats = board.categories.length;
+  const grid = document.getElementById('board');
+  grid.style.gridTemplateColumns = `repeat(${numCats}, 1fr)`;
+  grid.style.gridTemplateRows = `auto repeat(5, 1fr)`;
+  grid.innerHTML = '';
+  board.categories.forEach(cat => {
+    const h = document.createElement('div');
+    h.className = 'cat-header';
+    h.textContent = cat;
+    grid.appendChild(h);
+  });
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < numCats; c++) {
+      const mult = state.round === 1 ? 200 : 400;
+      const val = (r + 1) * mult;
+      const used = state.usedClues?.includes(`${state.round}-${r}-${c}`);
+      const isDD = state.dailyDoubles?.some(d => d.row === r && d.col === c);
+      const cell = document.createElement('div');
+      cell.className = 'clue-cell' + (used ? ' used' : '') + (isDD && !used ? ' dd-cell' : '');
+      cell.textContent = used ? '' : `$${val.toLocaleString()}`;
+      cell.onclick = () => { if (!used) selectClue(r, c); };
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function renderScoreBar() {
+  const bar = document.getElementById('scoreBar');
+  if (!state.players) return;
+  bar.innerHTML = Object.entries(state.players).map(([id, p]) => `
+    <div class="player-chip ${state.buzzedPlayer === id ? 'buzzing' : ''}">
+      <div class="pname">${p.name}</div>
+      <div class="pscore ${p.score < 0 ? 'negative' : ''}">$${p.score.toLocaleString()}</div>
+    </div>`).join('');
+}
+
+function selectClue(row, col) {
+  const board = state.round === 1 ? state.board : state.doubleBoard;
+  const isDD = state.dailyDoubles?.some(d => d.row === row && d.col === col);
+  send({ type: 'SELECT_CLUE', row, col });
+  if (isDD) {
+    // Show DD wager panel for host to enter manually OR pick a player
+    showDDPanel(row, col, board);
+  }
+}
+
+function showClueView() {
+  const clue = state.currentClue;
+  if (!clue) return;
+  const board = state.round === 1 ? state.board : state.doubleBoard;
+  document.getElementById('clueCat').textContent = board?.categories[clue.col] || '';
+  document.getElementById('clueVal').textContent = clue.isDailyDouble
+    ? 'DAILY DOUBLE'
+    : `$${clue.value?.toLocaleString()}`;
+  document.getElementById('clueText').textContent = clue.question || '';
+  document.getElementById('answerReveal').classList.remove('show');
+  document.getElementById('answerText').textContent = clue.answer || '';
+  document.getElementById('speechBox').classList.remove('show');
+  document.getElementById('clueView').classList.add('show');
+  answerShown = false;
+  currentBuzzedPlayer = state.buzzedPlayer || null;
+  updateBuzzUI();
+  updateClueDisplay();
+}
+
+function updateClueDisplay() {
+  const clue = state.currentClue;
+  if (!clue) return;
+  if (clue.isDailyDouble && clue.ddWager) {
+    document.getElementById('clueVal').textContent = `DD — Wager: $${clue.ddWager.toLocaleString()}`;
+  }
+}
+
+function closeClueView() {
+  document.getElementById('clueView').classList.remove('show');
+  renderBoard();
+}
+
+function updateBuzzUI() {
+  const status = document.getElementById('buzzStatus');
+  const openBtn = document.getElementById('openBuzzBtn');
+  const correctBtn = document.getElementById('correctBtn');
+  const wrongBtn = document.getElementById('wrongBtn');
+  if (currentBuzzedPlayer) {
+    const name = state.players?.[currentBuzzedPlayer]?.name || 'Unknown';
+    status.textContent = `🔔 ${name.toUpperCase()} — ANSWER?`;
+    status.className = 'buzz-status buzzed';
+    correctBtn.disabled = false;
+    wrongBtn.disabled = false;
+    openBtn.disabled = true;
+  } else if (state.buzzOpen) {
+    status.textContent = 'BUZZ OPEN';
+    status.className = 'buzz-status open';
+    correctBtn.disabled = true;
+    wrongBtn.disabled = true;
+    openBtn.disabled = true;
+  } else {
+    status.textContent = 'WAITING';
+    status.className = 'buzz-status closed';
+    correctBtn.disabled = true;
+    wrongBtn.disabled = true;
+    openBtn.disabled = false;
+  }
+}
+
+function toggleAnswer() {
+  const el = document.getElementById('answerReveal');
+  answerShown = !answerShown;
+  el.classList.toggle('show', answerShown);
+}
+
+function judgeCorrect() {
+  if (!currentBuzzedPlayer) return;
+  send({ type: 'JUDGE_CORRECT', playerId: currentBuzzedPlayer });
+}
+function judgeWrong() {
+  if (!currentBuzzedPlayer) return;
+  send({ type: 'JUDGE_WRONG', playerId: currentBuzzedPlayer });
+  currentBuzzedPlayer = null;
+  updateBuzzUI();
+}
+function skipClue() { send({ type: 'SKIP_CLUE' }); closeClueView(); }
+
+/* ── DAILY DOUBLE ── */
+function showDDPanel(row, col, board) {
+  ddWagerTarget = { row, col };
+  // For DD, buzzedPlayer is selected player — for simplicity, host picks who gets it
+  // We show wager panel; host selects player from score bar click or first player
+  const playerIds = Object.keys(state.players || {});
+  if (playerIds.length === 0) return;
+  // Default to player with highest score, or host can enter any playerId
+  const topPlayer = playerIds.sort((a,b) => (state.players[b].score||0) - (state.players[a].score||0))[0];
+  ddWagerTarget.playerId = topPlayer;
+  document.getElementById('ddPlayerName').textContent =
+    `Player: ${state.players[topPlayer]?.name} — click score to change`;
+  const maxWager = Math.max(1000 * state.round, state.players[topPlayer]?.score || 0);
+  document.getElementById('ddMaxNote').textContent = `Max wager: $${maxWager.toLocaleString()}`;
+  document.getElementById('ddWagerInput').value = '';
+  document.getElementById('ddWagerPanel').classList.add('show');
+}
+function submitDDWager() {
+  const wager = parseInt(document.getElementById('ddWagerInput').value) || 0;
+  if (!ddWagerTarget) return;
+  send({ type: 'DD_WAGER_SUBMITTED', playerId: ddWagerTarget.playerId, wager });
+  document.getElementById('ddWagerPanel').classList.remove('show');
+}
+function closeDDPanel() {
+  document.getElementById('ddWagerPanel').classList.remove('show');
+}
+
+/* ── ROUND TRANSITION ── */
+function showRoundTransition(completedRound) {
+  document.getElementById('clueView').classList.remove('show');
+  const tv = document.getElementById('transitionView');
+  if (completedRound === 1) {
+    document.getElementById('transTitle').textContent = 'Double Jeopardy!';
+    document.getElementById('transSub').textContent = 'Round 1 Complete — Values Double';
+  } else {
+    document.getElementById('transTitle').textContent = 'Final Jeopardy!';
+    document.getElementById('transSub').textContent = 'Double Jeopardy Complete';
+  }
+  tv.classList.add('show');
+}
+function confirmNextRound() {
+  document.getElementById('transitionView').classList.remove('show');
+  send({ type: 'NEXT_ROUND' });
+}
+
+/* ── FINAL JEOPARDY ── */
+function showFinalView(category) {
+  document.getElementById('lobbyView').style.display = 'none';
+  document.getElementById('boardView').style.display = 'none';
+  document.getElementById('transitionView').classList.remove('show');
+  document.getElementById('finalCatDisplay').textContent = category || '';
+  document.getElementById('finalQuestionDisplay').classList.remove('show');
+  document.getElementById('finalAnswerReveal').classList.remove('show');
+  renderFinalPlayers();
+  document.getElementById('finalView').classList.add('show');
+}
+function renderFinalPlayers() {
+  const grid = document.getElementById('finalPlayersGrid');
+  grid.innerHTML = Object.entries(state.players || {}).map(([id, p]) => `
+    <div class="final-player-card" id="fpc-${id}">
+      <div class="fpc-name">${p.name}</div>
+      <div class="fpc-score">$${p.score.toLocaleString()}</div>
+      <div class="fpc-wager" id="fpc-wager-${id}">Wager: pending...</div>
+      <div class="fpc-answer" id="fpc-ans-${id}"></div>
+      <div class="fpc-btns" id="fpc-btns-${id}">
+        <button class="hbtn hbtn-green" style="flex:1;padding:6px" onclick="finalJudge('${id}',true)">✓</button>
+        <button class="hbtn hbtn-red" style="flex:1;padding:6px" onclick="finalJudge('${id}',false)">✗</button>
+      </div>
+    </div>`).join('');
+}
+function markPlayerWagered(pid) {
+  const card = document.getElementById(`fpc-${pid}`);
+  const wagerEl = document.getElementById(`fpc-wager-${pid}`);
+  if (card) card.classList.add('wagered');
+  if (wagerEl) wagerEl.textContent = 'Wager: ✓ submitted';
+}
+function markPlayerAnswered(pid, answer) {
+  const card = document.getElementById(`fpc-${pid}`);
+  const ansEl = document.getElementById(`fpc-ans-${pid}`);
+  const btns = document.getElementById(`fpc-btns-${pid}`);
+  if (card) card.classList.add('answered');
+  if (ansEl) { ansEl.textContent = `"${answer}"`; ansEl.classList.add('show'); }
+  if (btns) btns.classList.add('show');
+}
+function revealFinalQuestion() {
+  send({ type: 'REVEAL_FINAL_QUESTION' });
+  document.getElementById('finalQuestionDisplay').textContent = state.finalQuestion?.question || '';
+  document.getElementById('finalQuestionDisplay').classList.add('show');
+  document.getElementById('revealQBtn').style.display = 'none';
+}
+function revealFinalAnswer() {
+  document.getElementById('finalAnswerText').textContent = state.finalQuestion?.answer || '';
+  document.getElementById('finalAnswerReveal').classList.add('show');
+}
+function finalJudge(pid, correct) {
+  send({ type: 'FINAL_JUDGE', playerId: pid, correct });
+}
+function updateFinalCard(pid, correct, wager) {
+  const card = document.getElementById(`fpc-${pid}`);
+  const wagerEl = document.getElementById(`fpc-wager-${pid}`);
+  const scoreEl = card?.querySelector('.fpc-score');
+  if (card) { card.classList.remove('wagered','answered'); card.classList.add(correct ? 'correct-card' : 'wrong-card'); }
+  if (wagerEl) wagerEl.textContent = `Wager: $${wager?.toLocaleString()} — ${correct ? '✓ Correct' : '✗ Wrong'}`;
+  if (scoreEl) scoreEl.textContent = `$${state.players[pid]?.score.toLocaleString()}`;
+  const btns = document.getElementById(`fpc-btns-${pid}`);
+  if (btns) btns.classList.remove('show');
+}
+
+/* ── GAME OVER ── */
+function showGameOver() {
+  const sorted = Object.values(state.players).sort((a,b) => b.score - a.score);
+  const medals = ['🥇','🥈','🥉'];
+  const heights = ['first','second','third'];
+  const podium = document.getElementById('podium');
+  const top3 = sorted.slice(0,3);
+  // Reorder for podium display: 2nd, 1st, 3rd
+  const display = top3.length >= 2 ? [top3[1], top3[0], top3[2]].filter(Boolean) : top3;
+  const classes = top3.length >= 2 ? ['second','first','third'] : ['first'];
+  podium.innerHTML = display.map((p,i) => `
+    <div class="go-place ${classes[i]}">
+      <div class="go-rank">${medals[top3.indexOf(p)]}</div>
+      <div class="go-pname">${p.name}</div>
+      <div class="go-pscore">$${p.score.toLocaleString()}</div>
+    </div>`).join('');
+  document.getElementById('gameOverView').classList.add('show');
+}
+function resetToLobby() {
+  send({ type: 'RESET_GAME' });
+  document.getElementById('gameOverView').classList.remove('show');
+  document.getElementById('finalView').classList.remove('show');
+}
+
+initWS();
+</script>
+</body>
+</html>
